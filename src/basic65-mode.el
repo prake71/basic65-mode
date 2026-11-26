@@ -6,6 +6,28 @@
 ;; Package-Requires: ((emacs "25.1") (basic-mode "1.0"))
 ;; URL: https://github.com/prake71/basic65-mode
 
+;;
+;; Copyright (C) 2025-2026 Peter Rake
+;;
+;; SPDX-License-Identifier: GPL-3.0-or-later
+;;
+;; This program is free software: you can redistribute it and/or
+;; modify it under the terms of the GNU General Public License
+;; as published by the Free Software Foundation, either version 3
+;; of the License, or (at your option) any later version.
+;;
+;; This program is distributed in the hope that it will be useful,
+;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+;; See the GNU General Public License for more details.
+;;
+;; You should have received a copy of the GNU General Public License
+;; along with this program.
+;; If not, see <https://www.gnu.org/licenses/>.
+;;
+;; Previous versions were released under the MIT License.
+;; The original license is preserved in LICENSES/MIT.txt.
+
 ;;; Commentary:
 
 ;; BASIC65-mode is an Emacs minor mode extending `basic-mode`
@@ -47,7 +69,7 @@
 ;; The paths to these tools can be configured using the
 ;; corresponding customization variables.
 ;;
-;; Based on basic-mode by Daniel Dykstrom:
+;; Based on basic-mode by Johann Dykstrom:
 ;; https://github.com/dykstrom/basic-mode
 
 
@@ -88,7 +110,7 @@
 ;; - Replaced when-let with when-let* in Xemu process handling.
 ;; - Added BASIC65 sound example.
 ;; - Corrected Git ignore patterns for temporary Emacs files.
-
+;; - Changed project license from MIT to GPL-3.0-or-later
 
 ;;; TODO:
 
@@ -403,7 +425,6 @@ Sonst wird der gesamte Buffer verarbeitet."
     ("inst" . "{inst}")
     ("lblue" . "{lblue}")
     ("left" . "{left}")
-    ("een" . "reen}")
     ("lred" . "{lred}")
     ("null" . "{null}")
     ("orng" . "{orng}")

@@ -282,7 +282,7 @@ helpful during the initial development of this project:
 BASIC65 Mode builds upon the work of several excellent
 open-source projects and their communities:
 
-- Daniel Dykstrom and the basic-mode project
+- Johan Dykstrom and the basic-mode project
 - The VICE development team
 - The Xemu development team
 - The MEGA65 development team
@@ -311,6 +311,20 @@ understanding, creativity or responsibility.
 
 The author remains responsible for the published code and
 documentation.
+
+## License
+
+Starting with version 0.3, BASIC65 Mode is licensed under the
+GNU General Public License, version 3 or any later version
+(GPL-3.0-or-later).
+
+Previous versions were released under the MIT License.
+The original MIT license is preserved in `LICENSES/MIT.txt`.
+
+The license change allows the integration of PETSCII control
+code tables derived from the VICE petcat source code.
+
+See [LICENSE](LICENSE) for the full license text.
 
 ## Author
 
