@@ -24,6 +24,8 @@
 ;; 
 
 ;; TODOS:
+;;             - inject basic program to physical MEGA65
+
 ;;             - petscii code insertion is not working - fix (done)
 ;;             - killing xemu session from within emacs (done)
 ;;             - petcat run only with status buffer
@@ -45,6 +47,11 @@
 
 (defcustom basic65-xemu-command "xmega65"
   "Path to the xemu MEGA65 executable."
+  :type 'string
+  :group 'basic65)
+
+(defcustom basic65-etherload-command "etherload"
+  "Path to the MEGA65 Ethernet loading tool."
   :type 'string
   :group 'basic65)
 
@@ -426,7 +433,7 @@ Sonst wird der gesamte Buffer verarbeitet."
   "Export the current buffer to a PRG and run it in xemu."
   (interactive)
   ;; kill old process if still running
-  (when-let ((old (get-process "basic65-xemu")))
+  (when-let* ((old (get-process "basic65-xemu")))
     (delete-process old)
     (message "Killed old xemu process."))
   (let ((prg-file (make-temp-file "basic65-" nil ".prg")))
@@ -435,6 +442,19 @@ Sonst wird der gesamte Buffer verarbeitet."
     (start-process "basic65-xemu" "*basic65-xemu*"
                    basic65-xemu-command
                    "-prg" prg-file)))
+
+(defun basic65-run-on-mega65 ()
+  "Export the current buffer to a PRG and run it on a physical MEGA65."
+  (interactive)
+  (let ((prg-file (make-temp-file "basic65-" nil ".prg")))
+    (if (eq (basic65--buffer-to-prg prg-file) 0)
+        (progn
+          (message "Running %s on MEGA65..." prg-file)
+          (start-process "basic65-etherload"
+                         "*basic65-etherload*"
+                         basic65-etherload-command
+                         "-r" prg-file))
+      (user-error "Tokenization failed. See *petcat-output*"))))
 
 (defun basic65-view-prg ()
   "Öffnet die PRG-Datei des aktuellen BASIC65-Programms im hexl-mode, ohne sie neu zu erzeugen."
@@ -466,6 +486,7 @@ Sonst wird der gesamte Buffer verarbeitet."
   (let ((map (make-sparse-keymap)))
     (define-key map (kbd "C-c C-x") #'basic65-run-in-xemu)  ;; Run in xemu
     (define-key map (kbd "C-c C-k") #'basic65-kill-xemu)    ;; Kill xemu
+    (define-key map (kbd "C-c m") #'basic65-run-on-mega65) ;; Run on real Mega65
     map)
   "Keymap for `basic65-mode`.")
 
@@ -528,7 +549,7 @@ Sonst wird der gesamte Buffer verarbeitet."
           (list :family (face-attribute 'default :family)
                 :height (face-attribute 'default :height)))
     (setq retro-font-active
-          (face-remap-add-relative 'default :family "C64 Pro Mono" :height 110))
+          (face-remap-add-relative 'default :family "C64 Pro Mono" :height 90))
     (message "Retro-Font aktiviert.")))
 
 ;; (defun basic65-petscii-insert-code ()
