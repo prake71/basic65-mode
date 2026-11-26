@@ -1,40 +1,104 @@
-;;; basic65-mode.el --- Minor mode for MEGA65 BASIC extensions -*- lexical-binding: t; -*-
+;;; basic65-mode.el --- BASIC65 cross-development for MEGA65 -*- lexical-binding: t; -*-
 
 ;; Author: Peter Rake <prake71@gmail.com>
-;; Version: 0.2
+;; Version: 0.3
 ;; Keywords: languages, basic, mega65
 ;; Package-Requires: ((emacs "25.1") (basic-mode "1.0"))
 ;; URL: https://github.com/prake71/basic65-mode
 
 ;;; Commentary:
-;; This minor mode extends `basic-mode` with MEGA65-specific features:
-;; - Lowercase-only editing
-;; - Additional BASIC 65 keywords
-;; - PETSCII control code completion
-;; - Planned integration with xemu for running code
+
+;; BASIC65-mode is an Emacs minor mode extending `basic-mode`
+;; into a cross-development environment for MEGA65 BASIC65.
+;;
+;; It allows BASIC65 programs to be edited, tokenized and executed
+;; directly from Emacs, using either the Xemu emulator or a
+;; physical MEGA65 connected via Ethernet.
+;;
+;; Features:
+;;
+;; - Extended BASIC65 syntax highlighting
+;; - Automatic lowercase conversion outside string literals
+;; - PETSCII control code insertion and completion
+;; - PETSCII Unicode conversion
+;; - Optional retro font using C64 Pro Mono
+;; - BASIC65 tokenization using VICE petcat
+;; - Automatic removal of blank lines during PRG export
+;; - Automatic cleanup of temporary BASIC source files
+;; - Direct execution in the Xemu MEGA65 emulator
+;; - Direct execution on a physical MEGA65 using etherload
+;; - Classic BASIC editing without automatic indentation
+;; - Automatic mode activation for .bas and .bas65 files
+;;
+;; Key bindings:
+;;
+;;   C-c C-x   Run program in Xemu
+;;   C-c C-k   Terminate the running Xemu session
+;;   C-c m     Run program on a physical MEGA65
+;;   RET       Insert a newline without indentation
+;;   {         Insert PETSCII control code inside a string
+;;
+;; External tools:
+;;
+;; - petcat    BASIC65 tokenization
+;; - xmega65   MEGA65 emulation (optional)
+;; - etherload Ethernet transfer to physical MEGA65 (optional)
+;;
+;; The paths to these tools can be configured using the
+;; corresponding customization variables.
+;;
+;; Based on basic-mode by Daniel Dykstrom:
+;; https://github.com/dykstrom/basic-mode
+
 
 ;;; History:
-;;  2025-09-14 added basic65 keywords
-;;             allow editing only in lowercase
-;;             integration with petcat and xemu Mega65 emulator
-;;             derived from basic-mode at
-;;             https://github.com/dykstrom/basic-mode
-;;  2025-09-16 xemu already running check
-;;             kill xemu from within emacs
-;; 
 
-;; TODOS:
-;;             - inject basic program to physical MEGA65
-
-;;             - petscii code insertion is not working - fix (done)
-;;             - killing xemu session from within emacs (done)
-;;             - petcat run only with status buffer
+;; 2025-09-14
+;; - Initial development based on basic-mode.
+;; - Added BASIC65-specific keywords and syntax highlighting.
+;; - Implemented automatic lowercase editing.
+;; - Integrated petcat for BASIC65 tokenization.
+;; - Integrated Xemu for program execution.
 ;;
+;; 2025-09-16
+;; - Added detection of running Xemu processes.
+;; - Added termination of Xemu sessions from within Emacs.
+;;
+;; Subsequent development:
+;; - Added PETSCII control code insertion and completion.
+;; - Added PETSCII Unicode conversion.
+;; - Added optional retro font switching.
+;; - Added BASIC65 example programs.
+;; - Created initial user documentation.
+;;
+;; 2026-11-26 - Version 0.3
+;; - Added Ethernet transfer to physical MEGA65 using etherload.
+;; - Added customizable etherload executable path.
+;; - Added keyboard shortcut for execution on physical hardware.
+;; - Added tokenization error handling for hardware execution.
+;; - Improved classic BASIC editing behavior.
+;; - Disabled automatic indentation when pressing RET.
+;; - Fixed automatic lowercase conversion.
+;; - Preserved uppercase characters inside string literals.
+;; - Added lowercase conversion for pasted text.
+;; - Consolidated lowercase handling into a single function.
+;; - Removed obsolete lowercase functions and redundant hooks.
+;; - Removed blank lines before BASIC65 tokenization.
+;; - Added automatic cleanup of temporary BASIC source files.
+;; - Replaced when-let with when-let* in Xemu process handling.
+;; - Added BASIC65 sound example.
+;; - Corrected Git ignore patterns for temporary Emacs files.
 
+
+;;; TODO:
+
+;; - Improve petcat output and status reporting.
+;; - Improve error handling for Xemu execution.
+;; - Clean up temporary PRG files after execution.
+;; - Review compatibility with different Emacs versions.
 
 
 ;;; Code:
-
 (require 'basic-mode)
 
 ;; ------------------------------
@@ -72,45 +136,17 @@
 ;; ------------------------------
 ;; Lowercase enforcement
 ;; ------------------------------
-
-(defun basic65-force-lowercase (beg end _len)
-  "Ensure inserted text is always lowercase in BASIC65 buffers.
-Triggered by `after-change-functions`."
+(defun basic65-downcase-region-unless-in-string (beg end _len)
+  "Downcase inserted text outside string literals."
   (save-excursion
-    (downcase-region beg end)))
+    (goto-char beg)
+    (while (< (point) end)
+      (unless (nth 3 (syntax-ppss))
+        (let ((c (char-after)))
+          (when (and c (>= c ?A) (<= c ?Z))
+            (downcase-region (point) (1+ (point))))))
+      (forward-char 1))))
 
-(defun basic65-setup-lowercase ()
-  "Activate automatic downcasing in BASIC65 buffers."
-  (add-hook 'after-change-functions #'basic65-force-lowercase-except-strings nil t))
-
-
-(defun basic65-smart-downcase ()
-  "Downcase last inserted character unless inside a string."
-  (basic65-update-in-string-flag)
-  (unless basic65-in-string
-    (let ((char (char-before)))
-      (when (and char (char-uppercase-p char))
-        (save-excursion
-          (downcase-region (1- (point)) (point)))))))
-
-
-(defun basic65-force-lowercase-except-strings () "Downcase the buffer,
-skipping string literals."
-  (save-excursion
-    (goto-char (point-min))
-    (while (not (eobp))
-      (let ((ppss (syntax-ppss)))
-        (cond
-         ((nth 3 ppss) ; inside string
-          (goto-char (or (scan-sexps (point) 1) (point-max))))
-         (t
-          (let ((start (point)))
-            (forward-word 1)
-            (downcase-region start (point)))))))))
-
-(defun basic65-disable-lowercase ()
-  "Disable automatic downcasing in BASIC65 buffers."
-  (remove-hook 'after-change-functions #'basic65-force-lowercase t))
 
 ;; ------------------------------
 ;; Keywords
@@ -411,23 +447,19 @@ Sonst wird der gesamte Buffer verarbeitet."
 
 (defun basic65--buffer-to-prg (output-file)
   "Convert current buffer to a PRG file using petcat."
-  (let ((tmp-src (make-temp-file "basic65-" nil ".bas")))
-    (write-region (point-min) (point-max) tmp-src)
-    (call-process basic65-petcat-command nil "*petcat-output*" t
-                 "-v" "-ic" "-w65" "-o" output-file "--" tmp-src)))
-;    (call-process basic65-petcat-command nil "*petcat-output*" t
-;                  "-v" "-nc" "-w65" "-o" output-file "--" tmp-src)))
-
-
-;; (defun basic65-run-in-xemu ()
-;;   "Export the current buffer to a PRG and run it in xemu."
-;;   (interactive)
-;;   (let ((prg-file (make-temp-file "basic65-" nil ".prg")))
-;;     (basic65--buffer-to-prg prg-file)
-;;     (message "Running %s in xemu..." prg-file)
-;;     (start-process "basic65-xemu" "*basic65-xemu*"
-;;                    basic65-xemu-command
-;;                    "-prg" prg-file)))
+  (let ((tmp-src (make-temp-file "basic65-" nil ".bas"))
+        (source (buffer-substring-no-properties
+                 (point-min) (point-max))))
+    (unwind-protect
+        (progn
+          (with-temp-buffer
+            (insert source)
+            (goto-char (point-min))
+            (flush-lines "^[ \t\r]*$")
+            (write-region (point-min) (point-max) tmp-src))
+          (call-process basic65-petcat-command nil "*petcat-output*" t
+                        "-v" "-ic" "-w65" "-o" output-file "--" tmp-src))
+      (delete-file tmp-src))))
 
 (defun basic65-run-in-xemu ()
   "Export the current buffer to a PRG and run it in xemu."
@@ -487,6 +519,7 @@ Sonst wird der gesamte Buffer verarbeitet."
     (define-key map (kbd "C-c C-x") #'basic65-run-in-xemu)  ;; Run in xemu
     (define-key map (kbd "C-c C-k") #'basic65-kill-xemu)    ;; Kill xemu
     (define-key map (kbd "C-c m") #'basic65-run-on-mega65) ;; Run on real Mega65
+    (define-key map (kbd "RET") #'newline)
     map)
   "Keymap for `basic65-mode`.")
 
@@ -497,14 +530,19 @@ Sonst wird der gesamte Buffer verarbeitet."
   :keymap basic65-mode-map
   (if basic65-mode
       (progn
-	(basic65-setup-lowercase)
+        (electric-indent-local-mode -1)
+        (add-hook 'after-change-functions
+                  #'basic65-downcase-region-unless-in-string nil t)
         (font-lock-add-keywords nil basic65-extra-font-lock-keywords)
-        (add-hook 'completion-at-point-functions #'basic65-complete-petcat nil t)
-	(add-hook 'post-self-insert-hook #'basic65-smart-downcase nil t)
+        (add-hook 'completion-at-point-functions
+                  #'basic65-complete-petcat nil t)
         (message "BASIC65 mode enabled"))
-    (basic65-disable-lowercase)
+    (remove-hook 'after-change-functions
+                 #'basic65-downcase-region-unless-in-string t)
+    (electric-indent-local-mode 0)
     (font-lock-remove-keywords nil basic65-extra-font-lock-keywords)
-    (remove-hook 'completion-at-point-functions #'basic65-complete-petcat t)
+    (remove-hook 'completion-at-point-functions
+                 #'basic65-complete-petcat t)
     (message "BASIC65 mode disabled")))
 
 ;; ==============================
@@ -577,25 +615,6 @@ Sonst wird der gesamte Buffer verarbeitet."
   (when (nth 3 (syntax-ppss)) ;; Prüft, ob Cursor innerhalb eines Strings ist
     (delete-char -1) ;; '{' wieder löschen
     (basic65-petscii-insert-code)))
-
-(defun basic65-downcase-region-unless-in-string (beg end _len)
-  "downcase inserted text between beg and end unless inside a string."
-  (save-excursion
-    (goto-char beg)
-    (while (< (point) end)
-      (let ((ppss (syntax-ppss)))
-        (cond
-         ((nth 3 ppss) ; inside string
-          (goto-char (or (scan-sexps (point) 1) end)))
-         (t
-          (let ((start (point)))
-            (forward-word 1)
-            (downcase-region start (point)))))))))
-
-(add-hook 'basic65-mode-hook
-          (lambda ()
-            (add-hook 'after-change-functions #'basic65-downcase-region-unless-in-string nil t)))
-
 
 
 (defun basic65-char-info-at-point ()
