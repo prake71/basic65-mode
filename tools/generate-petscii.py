@@ -89,6 +89,60 @@ def extract_codes(source):
 
     return codes
 
+def generate_elisp(codes, output):
+    """Generate an Emacs Lisp PETSCII database."""
+    lines = [
+        ";;; basic65-petscii.el --- PETSCII database -*- lexical-binding: t; -*-",
+        ";;",
+        ";; Generated automatically by tools/generate-petscii.py.",
+        ";; Do not edit manually.",
+        ";;",
+        ";; Derived from VICE 3.10 petcat.c.",
+        ";; Copyright (C) 1993-1995,1996 Jouko Valta",
+        ";; Copyright (C) 2026 Peter Rake",
+        ";; SPDX-License-Identifier: GPL-3.0-or-later",
+        ";;",
+        ";; Original petcat source licensed under GPL-2.0-or-later.",
+        ";;",
+        ";; Source:",
+        ";; https://github.com/VICE-Team/svn-mirror/blob/3.10.0/vice/src/tools/petcat/petcat.c",
+        ";;",
+        ";; See LICENSE for the full license text.",
+        "",
+        ";;; Code:",
+        "",
+        "(defconst basic65-petscii-data",
+        "  '("
+    ]
+
+    for code in range(256):
+        names = [
+            name
+            for value, name, table in codes.values()
+            if value == code and table != "hexcodes"
+        ]
+
+        aliases = " ".join(
+            '"' + name.replace("\\", "\\\\").replace('"', '\\"') + '"'
+            for name in names
+        )
+
+        lines.append(f"    (#x{code:02X} ({aliases}))")
+
+    lines.extend([
+        "    )",
+        '  "PETSCII byte values and their symbolic petcat names.")',
+        "",
+        "(provide 'basic65-petscii)",
+        "",
+        ";;; basic65-petscii.el ends here",
+        ""
+    ])
+
+    Path(output).write_text(
+        "\n".join(lines),
+        encoding="utf-8"
+    )
 
 def main():
     if len(sys.argv) != 2:
@@ -97,6 +151,9 @@ def main():
     source = Path(sys.argv[1]).read_text(encoding="utf-8")
     codes = extract_codes(source)
 
+    root = Path(__file__).resolve().parent.parent
+    generate_elisp(codes, root / "src" / "basic65-petscii.el")
+    
     print(f"{'HEX':<6} {'DEC':>3}  {'NAME':<20} TABLE")
     print("-" * 50)
 
