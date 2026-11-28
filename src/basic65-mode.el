@@ -481,35 +481,45 @@ Sonst wird der gesamte Buffer verarbeitet."
       t)
 
      ;; Repetition prefix: 10 space or 10space.
-     ((string-match "\\`\\([0-9]+\\) *\\(.+\\)\\'" code)
+     ((string-match "\\`\\([0-9]+\\) ?\\([^0-9].*\\)\\'" code)
       (let ((count (string-to-number (match-string 1 code)))
             (name (match-string 2 code)))
-        (and (> count 0)
+        (and (<= 1 count 255)
              (member-ignore-case name names)
              t)))
 
      ;; Repetition suffix: space*10.
-     ((string-match "\\`\\(.+\\)\\*\\([0-9]+\\)\\'" code)
+     ((string-match "\\`\\([^0-9].*\\)\\*\\([0-9]+\\)\\'" code)
       (let ((name (match-string 1 code))
             (count (string-to-number (match-string 2 code))))
-        (and (> count 0)
+        (and (<= 1 count 255)
              (member-ignore-case name names)
              t)))
 
-     (t nil))))
-
-
+     (t nil))))				
 (defun basic65-petscii-completion-table (input)
-  "Return PETSCII candidates supporting repetition prefixes."
+  "Return PETSCII candidates supporting repetition syntax."
   (let ((names (mapcar #'car basic65-petcat-table)))
-    (if (string-match "\\`\\([0-9]+ *\\)" input)
-        (let ((prefix (match-string 1 input)))
-          (append names
-                  (mapcar
-                   (lambda (name)
-                     (concat prefix name))
-                   names)))
-      names)))
+    (cond
+     ;; Repetition suffix: space*10.
+     ((string-match "\\`[^*]+\\(\\*[0-9]*\\)\\'" input)
+      (let ((suffix (match-string 1 input)))
+        (mapcar
+         (lambda (name)
+           (concat name suffix))
+         names)))
+
+     ;; Repetition prefix: 10 space or 10space.
+     ((string-match "\\`\\([0-9]+ ?\\)" input)
+      (let ((prefix (match-string 1 input)))
+        (append names
+                (mapcar
+                 (lambda (name)
+                   (concat prefix name))
+                 names))))
+
+     ;; Single PETSCII code.
+     (t names))))
 
 (defun basic65-petscii-insert-code ()
   "Insert a validated PETSCII code with optional repetition."
