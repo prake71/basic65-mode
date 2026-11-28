@@ -465,6 +465,40 @@ Sonst wird der gesamte Buffer verarbeitet."
 ;;          (code (cdr (assoc choice basic65-petcat-table))))
 ;;     (insert code)))
 
+(defun basic65-petscii-valid-p (input)
+  "Return non-nil if INPUT is a valid PETSCII expression."
+  (let* ((case-fold-search t)
+         (names (mapcar #'car basic65-petcat-table))
+         (code input))
+
+    ;; Remove optional surrounding braces.
+    (when (string-match "\\`{\\(.*\\)}\\'" code)
+      (setq code (match-string 1 code)))
+
+    (cond
+     ;; Single PETSCII code.
+     ((member-ignore-case code names)
+      t)
+
+     ;; Repetition prefix: 10 space or 10space.
+     ((string-match "\\`\\([0-9]+\\) *\\(.+\\)\\'" code)
+      (let ((count (string-to-number (match-string 1 code)))
+            (name (match-string 2 code)))
+        (and (> count 0)
+             (member-ignore-case name names)
+             t)))
+
+     ;; Repetition suffix: space*10.
+     ((string-match "\\`\\(.+\\)\\*\\([0-9]+\\)\\'" code)
+      (let ((name (match-string 1 code))
+            (count (string-to-number (match-string 2 code))))
+        (and (> count 0)
+             (member-ignore-case name names)
+             t)))
+
+     (t nil))))
+
+
 (defun basic65-petscii-completion-table (input)
   "Return PETSCII candidates supporting repetition prefixes."
   (let ((names (mapcar #'car basic65-petcat-table)))
@@ -478,19 +512,25 @@ Sonst wird der gesamte Buffer verarbeitet."
       names)))
 
 (defun basic65-petscii-insert-code ()
-  "Insert a PETSCII code, optionally with a repetition count."
+  "Insert a validated PETSCII code with optional repetition."
   (interactive)
   (let* ((completion-ignore-case t)
          (input (completing-read
                  "PETSCII: "
-		 (completion-table-dynamic
-		  #'basic65-petscii-completion-table)
+                 (completion-table-dynamic
+                  #'basic65-petscii-completion-table)
                  nil nil nil nil "clr")))
-    (unless (string-empty-p input)
+    (cond
+     ((string-empty-p input)
+      nil)
+     ((basic65-petscii-valid-p input)
       (insert
        (if (string-match-p "\\`{.*}\\'" input)
            input
-         (format "{%s}" input))))))
+         (format "{%s}" input))))
+     (t
+      (user-error "Invalid PETSCII code: %s" input)))))
+
 
 (defun basic65-petscii-trigger ()
   "Fügt '{' ein und zeigt ggf. PETSCII-Auswahl, wenn innerhalb eines Strings."
