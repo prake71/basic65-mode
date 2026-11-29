@@ -314,47 +314,100 @@ Sonst wird der gesamte Buffer verarbeitet."
 ;; ------------------------------
 
 (defun basic65--buffer-to-prg (output-file)
-  "Convert current buffer to a PRG file using petcat."
+  "Convert current buffer to a PRG file using petcat.
+Signal an error if tokenization fails."
   (let ((tmp-src (make-temp-file "basic65-" nil ".bas"))
         (source (buffer-substring-no-properties
-                 (point-min) (point-max))))
+                 (point-min) (point-max)))
+        (output-buffer (get-buffer-create "*petcat-output*")))
     (unwind-protect
         (progn
+          (with-current-buffer output-buffer
+            (let ((inhibit-read-only t))
+              (erase-buffer)))
+
           (with-temp-buffer
             (insert source)
             (goto-char (point-min))
             (flush-lines "^[ \t\r]*$")
             (write-region (point-min) (point-max) tmp-src))
-          (call-process basic65-petcat-command nil "*petcat-output*" t
-                        "-v" "-ic" "-w65" "-o" output-file "--" tmp-src))
+
+          (let ((status
+                 (call-process basic65-petcat-command
+                               nil output-buffer nil
+                               "-v" "-ic" "-w65"
+                               "-o" output-file "--" tmp-src)))
+            (unless (eq status 0)
+              (display-buffer output-buffer)
+              (user-error "PETCAT tokenization failed: %s" status))
+            status))
       (delete-file tmp-src))))
 
+(defun basic65--delete-temp-prg (prg-file)
+  "Delete a temporary PRG file if it exists."
+  (when (and prg-file (file-exists-p prg-file))
+    (delete-file prg-file)))
+
+(defun basic65--process-sentinel (process event)
+  "Clean up the temporary PRG when PROCESS terminates."
+  (when (memq (process-status process) '(exit signal failed))
+    (basic65--delete-temp-prg
+     (process-get process 'basic65-prg-file)))
+  (internal-default-process-sentinel process event))
+
 (defun basic65-run-in-xemu ()
-  "Export the current buffer to a PRG and run it in xemu."
+  "Export the current buffer to a PRG and run it in Xemu."
   (interactive)
-  ;; kill old process if still running
-  (when-let* ((old (get-process "basic65-xemu")))
-    (delete-process old)
-    (message "Killed old xemu process."))
-  (let ((prg-file (make-temp-file "basic65-" nil ".prg")))
-    (basic65--buffer-to-prg prg-file)
-    (message "Running %s in xemu..." prg-file)
-    (start-process "basic65-xemu" "*basic65-xemu*"
-                   basic65-xemu-command
-                   "-prg" prg-file)))
+  (let ((prg-file (make-temp-file "basic65-" nil ".prg"))
+        (process nil))
+
+    (unwind-protect
+        (progn
+          (basic65--buffer-to-prg prg-file)
+
+          (when-let* ((old (get-process "basic65-xemu")))
+            (delete-process old))
+
+          (message "Running %s in Xemu..." prg-file)
+
+          (setq process
+                (start-process "basic65-xemu"
+                               "*basic65-xemu*"
+                               basic65-xemu-command
+                               "-prg" prg-file))
+
+          (process-put process 'basic65-prg-file prg-file)
+          (set-process-sentinel
+           process #'basic65--process-sentinel))
+
+      (unless process
+        (basic65--delete-temp-prg prg-file)))))
 
 (defun basic65-run-on-mega65 ()
   "Export the current buffer to a PRG and run it on a physical MEGA65."
   (interactive)
-  (let ((prg-file (make-temp-file "basic65-" nil ".prg")))
-    (if (eq (basic65--buffer-to-prg prg-file) 0)
+  (let ((prg-file (make-temp-file "basic65-" nil ".prg"))
+        (process nil))
+
+    (unwind-protect
         (progn
+          (basic65--buffer-to-prg prg-file)
+
           (message "Running %s on MEGA65..." prg-file)
-          (start-process "basic65-etherload"
-                         "*basic65-etherload*"
-                         basic65-etherload-command
-                         "-r" prg-file))
-      (user-error "Tokenization failed. See *petcat-output*"))))
+
+          (setq process
+                (start-process "basic65-etherload"
+                               "*basic65-etherload*"
+                               basic65-etherload-command
+                               "-r" prg-file))
+
+          (process-put process 'basic65-prg-file prg-file)
+          (set-process-sentinel
+           process #'basic65--process-sentinel))
+
+      (unless process
+        (basic65--delete-temp-prg prg-file)))))
+
 
 (defun basic65-view-prg ()
   "Öffnet die PRG-Datei des aktuellen BASIC65-Programms im hexl-mode, ohne sie neu zu erzeugen."
