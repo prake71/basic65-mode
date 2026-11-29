@@ -230,6 +230,12 @@ in Xemu or on your physical MEGA65.
 Additional BASIC65 example programs can be found in
 the `example` directory.
 
+## PETSCII Reference
+
+For a complete list of supported PETSCII codes,
+symbolic names, aliases and repetition syntax,
+see the [PETSCII Reference](PETSCII.md).
+
 ## What's New in Version 0.3
 
 ### New Features

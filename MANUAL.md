@@ -237,9 +237,9 @@ To indent the current line manually:
 
     M-x indent-for-tab-command
 
-## 6. PETSCII Support
+## PETSCII Support
 
-### 6.1 Control Code Insertion
+### Control Code Insertion
 
 Typing an opening curly brace `{` inside a string
 opens a selection prompt for PETSCII control codes.
@@ -268,7 +268,11 @@ manually:
 
     M-x basic65-petscii-insert-code
 
-### 6.2 Example
+For a complete reference of all 256 PETSCII byte values,
+including symbolic names and aliases, see
+[PETSCII Reference](PETSCII.md).
+
+### Example
 
 ```basic
 10 print "{clr}"
@@ -280,7 +284,7 @@ manually:
 During tokenization, petcat converts the textual
 control codes into the corresponding PETSCII bytes.
 
-### 6.3 Unicode Tools
+### Unicode Tools
 
 The following commands are available for inspecting
 Unicode characters and Private Use Area mappings.
@@ -306,6 +310,8 @@ characters in a separate buffer.
 
 This is particularly useful when working with
 retro fonts and PETSCII character mappings.
+
+
 
 ## 7. Running Programs in Xemu
 
