@@ -326,11 +326,13 @@ Signal an error if tokenization fails."
             (let ((inhibit-read-only t))
               (erase-buffer)))
 
-          (with-temp-buffer
-            (insert source)
-            (goto-char (point-min))
-            (flush-lines "^[ \t\r]*$")
-            (write-region (point-min) (point-max) tmp-src))
+	  (with-temp-buffer
+	    (insert source)
+	    (goto-char (point-min))
+	    (flush-lines "^[ \t\r]*$")
+	    (basic65--validate-source)
+	    (let ((coding-system-for-write 'utf-8-unix))
+	      (write-region (point-min) (point-max) tmp-src)))
 
           (let ((status
                  (call-process basic65-petcat-command
@@ -548,8 +550,98 @@ Signal an error if tokenization fails."
         (and (<= 1 count 255)
              (member-ignore-case name names)
              t)))
+     (t nil))))
 
-     (t nil))))				
+(defun basic65-petscii-expanded-length (input)
+  "Return the expanded byte length of a valid PETSCII expression."
+  (let ((code input))
+
+    (when (string-match "\\`{\\(.*\\)}\\'" code)
+      (setq code (match-string 1 code)))
+
+    (unless (basic65-petscii-valid-p code)
+      (user-error "Invalid PETSCII expression: %s" input))
+
+    (cond
+     ;; Single PETSCII code, including decimal notation.
+     ((assoc-string code basic65-petcat-table t)
+      1)
+
+     ;; Repetition prefix.
+     ((string-match "\\`\\([0-9]+\\) ?[^0-9].*\\'" code)
+      (string-to-number (match-string 1 code)))
+
+     ;; Repetition suffix.
+     ((string-match "\\*\\([0-9]+\\)\\'" code)
+      (string-to-number (match-string 1 code)))
+
+     (t
+      (user-error "Invalid PETSCII expression: %s" input)))))
+
+(defun basic65--expanded-line-length (line)
+  "Estimate an upper bound for the tokenized length of LINE."
+  (let ((pos 0)
+        (length-bytes 0)
+        (in-string nil))
+
+    (while (< pos (length line))
+      (let ((char (aref line pos)))
+        (cond
+         ;; Track BASIC string boundaries.
+         ((eq char ?\")
+          (setq in-string (not in-string))
+          (cl-incf length-bytes)
+          (cl-incf pos))
+
+         ;; Expand PETSCII expressions inside strings.
+         ((and in-string (eq char ?{))
+          (let ((end (string-match "}" line (1+ pos))))
+            (unless end
+              (user-error "Unclosed PETSCII expression"))
+            (cl-incf
+             length-bytes
+             (basic65-petscii-expanded-length
+              (substring line (1+ pos) end)))
+            (setq pos (1+ end))))
+
+         ;; Count ordinary source bytes.
+         (t
+          (cl-incf length-bytes
+                   (string-bytes (char-to-string char)))
+          (cl-incf pos)))))
+
+    length-bytes))
+
+
+(defun basic65--validate-source ()
+  "Check BASIC source lines before tokenization."
+  (save-excursion
+    (goto-char (point-min))
+
+    (while (not (eobp))
+      (let* ((line (buffer-substring-no-properties
+                    (line-beginning-position)
+                    (line-end-position)))
+             (line-number
+              (if (string-match "\\`[ \t]*\\([0-9]+\\)" line)
+                  (match-string 1 line)
+                (number-to-string
+                 (line-number-at-pos))))
+             (expanded-length
+              (basic65--expanded-line-length line)))
+
+        (when (> (string-bytes line) 2046)
+          (user-error
+           "BASIC line %s: source line exceeds 2046 bytes"
+           line-number))
+
+        (when (> expanded-length 250)
+          (user-error
+           "BASIC line %s: expanded length %d exceeds 250 bytes"
+           line-number expanded-length)))
+      (forward-line 1)))
+  t)
+
 (defun basic65-petscii-completion-table (input)
   "Return PETSCII candidates supporting repetition syntax."
   (let ((names (mapcar #'car basic65-petcat-table)))
