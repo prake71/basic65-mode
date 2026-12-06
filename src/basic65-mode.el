@@ -323,7 +323,7 @@ Signal an error if tokenization fails."
   (let ((petcat (basic65--require-executable basic65-petcat-command))
       (tmp-src (make-temp-file "basic65-" nil ".bas"))
         (source (buffer-substring-no-properties
-                 (point-min) point-max)))
+                 (point-min) (point-max)))
         (output-buffer (get-buffer-create "*petcat-output*")))
     (unwind-protect
         (progn
@@ -389,7 +389,7 @@ Signal an error if tokenization fails."
           (setq process
                 (start-process "basic65-xemu"
                                "*basic65-xemu*"
-                               xemu-command
+                               xemu
                                "-prg" prg-file))
 
           (process-put process 'basic65-prg-file prg-file)
@@ -483,13 +483,6 @@ Signal an error if tokenization fails."
                  #'basic65-complete-petcat t)
     (message "BASIC65 mode disabled")))
 
-;; ==============================
-;; Corfu Setup (Inline Completion)
-;; ==============================
-(use-package corfu
-  :ensure t
-  :init
-  (global-corfu-mode))
 
 ;; ------------------------------
 ;; Helper command
