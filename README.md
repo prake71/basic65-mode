@@ -26,7 +26,7 @@ a physical MEGA65 connected via Ethernet.
 - Automatic lowercase conversion outside string literals
 - PETSCII control code insertion and completion
 - PETSCII Unicode conversion
-- Optional retro font using C64 Pro Mono
+- Optional retro font using C64 Pro Mono (separate installation required)
 - Automatic file association for .bas and .bas65 files
 - Classic BASIC editing without automatic indentation
 - Conversion of BASIC65 source code to PRG files
@@ -34,6 +34,11 @@ a physical MEGA65 connected via Ethernet.
 - Direct program execution in Xemu
 - Direct program execution on a physical MEGA65
 - Xemu process management from within Emacs
+- Validation of PETSCII control codes and repetition syntax
+- Conservative BASIC line length validation before tokenization
+- Automatic cleanup of temporary source and PRG files
+- External executable availability checks
+- Improved tokenization and execution error reporting
 
 ## Development Workflow
 
@@ -206,11 +211,26 @@ BASIC65 Mode will automatically:
 
 1. Create a temporary BASIC source file.
 2. Remove empty lines from the temporary source.
-3. Convert the source code into a tokenized PRG file.
-4. Transfer the program to the MEGA65 using etherload.
-5. Start the program on the MEGA65.
+3. Validate the source before tokenization.
+4. Convert the source code into a tokenized PRG file.
+5. Transfer the program to the MEGA65 using etherload.
+6. Start the program on the MEGA65.
 
 The original source buffer remains unchanged.
+
+## Validation and Error Handling
+
+Before tokenization, BASIC65 Mode checks PETSCII expressions inside
+strings and applies conservative limits of 2046 bytes per source line
+and 250 bytes per line after PETSCII expansion. These checks are
+protective preflight limits, not official BASIC65 line length limits
+or a guarantee that every input can be tokenized safely.
+
+Missing external executables and tokenization failures are reported
+in Emacs. Non-zero exit codes from external execution processes are
+reported, with process output available for troubleshooting.
+Temporary source and PRG files are cleaned up during normal operation
+and handled failure paths.
 
 ## Example Program
 
@@ -244,7 +264,10 @@ see the [PETSCII Reference](PETSCII.md).
 - Integration of etherload
 - Configurable etherload executable path
 - New keyboard shortcut for physical MEGA65 execution
-- Additional BASIC65 sound example
+- Comprehensive PETSCII reference documentation
+- PETSCII validation and repetition syntax
+- PETSCII demonstration program
+- Additional BASIC65 example programs
 
 ### Improvements
 
@@ -253,25 +276,33 @@ see the [PETSCII Reference](PETSCII.md).
 - Lowercase conversion of pasted source code
 - Improved RETURN key behavior
 - Automatic removal of empty lines during PRG export
-- Automatic cleanup of temporary BASIC source files
-- Tokenization error handling for physical MEGA65 execution
+- Automatic cleanup of temporary source and PRG files
+- Improved tokenization error handling
+- Conservative BASIC line length validation before tokenization
+- Improved external executable and process error handling
 
 ### Internal Changes
 
 - Simplified lowercase conversion implementation
 - Removed obsolete functions and redundant hooks
 - Updated Xemu process handling
-- Improved Git ignore patterns for Emacs temporary files
+- Automated generation of PETSCII tables from VICE petcat source code
+- Automated PETSCII compatibility tests
+- Improved Git ignore patterns
+- Changed project license from MIT to GPL-3.0-or-later
+- Preserved original VICE petcat contributor credits
 
 ## Roadmap
 
 Possible future improvements:
 
-- Improved petcat status and error reporting
-- Improved error handling for Xemu execution
-- Automatic cleanup of temporary PRG files
 - Further improvements to PETSCII editing
 - Review of Emacs version compatibility
+- Clarification of redistribution rights for the PXLfont88665b TrueType font with Retrofan and atomcode
+
+The PXLfont88665b font files are not included in the current release
+tree pending clarification of redistribution rights. The optional
+retro font functions use C64 Pro Mono, which must be installed separately.
 
 ## Resources
 
@@ -337,4 +368,3 @@ See [LICENSE](LICENSE) for the full license text.
 Peter Rake
 
 https://github.com/prake71/basic65-mode
-
