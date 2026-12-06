@@ -312,13 +312,18 @@ Sonst wird der gesamte Buffer verarbeitet."
 ;; ------------------------------
 ;; Run in xemu
 ;; ------------------------------
+(defun basic65--require-executable (command)
+  "Return the executable path for COMMAND or signal an error."
+  (or (executable-find command)
+      (user-error "Executable not found: %s" command)))
 
 (defun basic65--buffer-to-prg (output-file)
   "Convert current buffer to a PRG file using petcat.
 Signal an error if tokenization fails."
-  (let ((tmp-src (make-temp-file "basic65-" nil ".bas"))
+  (let ((petcat (basic65--require-executable basic65-petcat-command))
+      (tmp-src (make-temp-file "basic65-" nil ".bas"))
         (source (buffer-substring-no-properties
-                 (point-min) (point-max)))
+                 (point-min) point-max)))
         (output-buffer (get-buffer-create "*petcat-output*")))
     (unwind-protect
         (progn
@@ -335,7 +340,7 @@ Signal an error if tokenization fails."
 	      (write-region (point-min) (point-max) tmp-src)))
 
           (let ((status
-                 (call-process basic65-petcat-command
+		 (call-process petcat
                                nil output-buffer nil
                                "-v" "-ic" "-w65"
                                "-o" output-file "--" tmp-src)))
@@ -351,18 +356,27 @@ Signal an error if tokenization fails."
     (delete-file prg-file)))
 
 (defun basic65--process-sentinel (process event)
-  "Clean up the temporary PRG when PROCESS terminates."
+  "Clean up temporary PRG files and report process errors."
   (when (memq (process-status process) '(exit signal failed))
     (basic65--delete-temp-prg
      (process-get process 'basic65-prg-file)))
-  (internal-default-process-sentinel process event))
+
+  (internal-default-process-sentinel process event)
+
+  (when (and (eq (process-status process) 'exit)
+             (/= (process-exit-status process) 0))
+    (when-let* ((buffer (process-buffer process)))
+      (display-buffer buffer))
+    (message "%s failed (exit code %d)"
+             (process-name process)
+             (process-exit-status process))))
 
 (defun basic65-run-in-xemu ()
   "Export the current buffer to a PRG and run it in Xemu."
   (interactive)
-  (let ((prg-file (make-temp-file "basic65-" nil ".prg"))
-        (process nil))
-
+  (let ((xemu (basic65--require-executable basic65-xemu-command))
+	(prg-file (make-temp-file "basic65-" nil ".prg"))
+	(process nil))
     (unwind-protect
         (progn
           (basic65--buffer-to-prg prg-file)
@@ -375,7 +389,7 @@ Signal an error if tokenization fails."
           (setq process
                 (start-process "basic65-xemu"
                                "*basic65-xemu*"
-                               basic65-xemu-command
+                               xemu-command
                                "-prg" prg-file))
 
           (process-put process 'basic65-prg-file prg-file)
@@ -388,8 +402,9 @@ Signal an error if tokenization fails."
 (defun basic65-run-on-mega65 ()
   "Export the current buffer to a PRG and run it on a physical MEGA65."
   (interactive)
-  (let ((prg-file (make-temp-file "basic65-" nil ".prg"))
-        (process nil))
+(let ((etherload (basic65--require-executable basic65-etherload-command))
+      (prg-file (make-temp-file "basic65-" nil ".prg"))
+      (process nil))
 
     (unwind-protect
         (progn
@@ -400,7 +415,7 @@ Signal an error if tokenization fails."
           (setq process
                 (start-process "basic65-etherload"
                                "*basic65-etherload*"
-                               basic65-etherload-command
+                               etherload
                                "-r" prg-file))
 
           (process-put process 'basic65-prg-file prg-file)
