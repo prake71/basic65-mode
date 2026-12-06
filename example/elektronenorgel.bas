@@ -6,7 +6,6 @@
 5 rem"   bb      ccccccccccc      bb
 6 rem"    b        ccccccc        b
 7 rem"               ccc
-9 :
 10 rem        christian gebauer
 11 rem        6350 bad nauheim
 12 rem           april 1983
