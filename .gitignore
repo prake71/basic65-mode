@@ -10,3 +10,6 @@
 # Python cache files
 __pycache__/
 *.pyc
+
+# Local retro fonts
+/notes/PXLfont-88665b-v23-ttf/
