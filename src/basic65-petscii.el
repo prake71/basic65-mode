@@ -10,6 +10,16 @@
 ;;
 ;; Original petcat source licensed under GPL-2.0-or-later.
 ;;
+;; Original petcat contributors:
+;; Jouko Valta
+;; Ettore Perazzoli
+;; Spiro Trikaliotis
+;; Matti 'ccr' Hamalainen
+;; Marco van den Heuvel
+;; groepaz
+;; Ian Coog
+;; Bas Wassink
+;;
 ;; Source:
 ;; https://github.com/VICE-Team/svn-mirror/blob/3.10.0/vice/src/tools/petcat/petcat.c
 ;;

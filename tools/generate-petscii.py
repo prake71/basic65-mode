@@ -104,6 +104,16 @@ def generate_elisp(codes, output):
         ";;",
         ";; Original petcat source licensed under GPL-2.0-or-later.",
         ";;",
+        ";; Original petcat contributors:",
+        ";; Jouko Valta",
+        ";; Ettore Perazzoli",
+        ";; Spiro Trikaliotis",
+        ";; Matti 'ccr' Hamalainen",
+        ";; Marco van den Heuvel",
+        ";; groepaz",
+        ";; Ian Coog",
+        ";; Bas Wassink",
+        ";;",
         ";; Source:",
         ";; https://github.com/VICE-Team/svn-mirror/blob/3.10.0/vice/src/tools/petcat/petcat.c",
         ";;",
@@ -114,7 +124,6 @@ def generate_elisp(codes, output):
         "(defconst basic65-petscii-data",
         "  '("
     ]
-
     for code in range(256):
         names = [
             name
@@ -260,7 +269,19 @@ def generate_markdown(codes, output):
         "",
         "Copyright (C) 2026 Peter Rake",
         "",
+        "Original petcat contributors:",
+        "",
+        "- Jouko Valta",
+        "- Ettore Perazzoli",
+        "- Spiro Trikaliotis",
+        "- Matti 'ccr' Hamalainen",
+        "- Marco van den Heuvel",
+        "- groepaz",
+        "- Ian Coog",
+        "- Bas Wassink",
+        "",
         "The original petcat source is licensed under",
+        "",
         "GPL-2.0-or-later.",
         "",
         "This generated documentation is distributed under",

@@ -338,7 +338,19 @@ Copyright (C) 1993-1995,1996 Jouko Valta
 
 Copyright (C) 2026 Peter Rake
 
+Original petcat contributors:
+
+- Jouko Valta
+- Ettore Perazzoli
+- Spiro Trikaliotis
+- Matti 'ccr' Hamalainen
+- Marco van den Heuvel
+- groepaz
+- Ian Coog
+- Bas Wassink
+
 The original petcat source is licensed under
+
 GPL-2.0-or-later.
 
 This generated documentation is distributed under
