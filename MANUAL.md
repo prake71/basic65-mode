@@ -1,6 +1,6 @@
 # BASIC65 Mode – User Manual
 
-Version 0.3 | November 2026
+Version 0.3 | December 2026
 
 ## 1. Introduction
 
@@ -32,6 +32,10 @@ Supported target systems:
 - Direct program execution in Xemu
 - Direct program execution on a physical MEGA65
 - Xemu process management
+- PETSCII expression validation and repetition syntax
+- Conservative source line length validation
+- Automatic cleanup of temporary source and PRG files
+- External executable checks and improved error reporting
 - Display of existing PRG files in hexl-mode
 - Unicode Private Use Area (PUA) inspection tools
 
@@ -237,9 +241,9 @@ To indent the current line manually:
 
     M-x indent-for-tab-command
 
-## PETSCII Support
+## 6. PETSCII Support
 
-### Control Code Insertion
+### 6.1 Control Code Insertion
 
 Typing an opening curly brace `{` inside a string
 opens a selection prompt for PETSCII control codes.
@@ -272,7 +276,7 @@ For a complete reference of all 256 PETSCII byte values,
 including symbolic names and aliases, see
 [PETSCII Reference](PETSCII.md).
 
-### Example
+### 6.2 Example
 
 ```basic
 10 print "{clr}"
@@ -284,7 +288,27 @@ including symbolic names and aliases, see
 During tokenization, petcat converts the textual
 control codes into the corresponding PETSCII bytes.
 
-### Unicode Tools
+### 6.3 Validation and Repetition
+
+PETSCII expressions inside strings are validated before tokenization.
+Symbolic names are case-insensitive. Hexadecimal byte values (`{$ff}`)
+and decimal byte values (`{255}`) are supported in the range 0–255.
+
+Examples of supported repetition syntax:
+
+| Expression | Meaning |
+|------------|---------|
+| `{10 space}` | Ten spaces |
+| `{10space}` | Ten spaces |
+| `{space*10}` | Ten spaces |
+
+Repetition counts must be between 1 and 255. Repetition of decimal
+byte expressions and mixed prefix/suffix repetition are not supported.
+This is a deliberately conservative subset of petcat syntax.
+See [PETSCII Reference](PETSCII.md) for the complete reference and
+compatibility notes.
+
+### 6.4 Unicode Tools
 
 The following commands are available for inspecting
 Unicode characters and Private Use Area mappings.
@@ -467,12 +491,13 @@ BASIC65 Mode automatically performs the following steps:
 
 1. Creates a temporary BASIC source file.
 2. Removes empty and whitespace-only lines.
-3. Tokenizes the source using petcat.
-4. Creates a temporary PRG file.
+3. Validates the source before tokenization.
+4. Tokenizes the source using petcat into a temporary PRG file.
 5. Transfers the PRG file using etherload.
 6. Starts the program on the MEGA65.
 
-If tokenization fails, the transfer is not started.
+If validation or tokenization fails, the transfer is not started.
+Missing executables and non-zero process exit codes are reported in Emacs.
 
 ### 8.6 Inspecting etherload Output
 
@@ -500,6 +525,9 @@ Temporary BASIC source file
           |
           v
 Remove empty lines
+          |
+          v
+Validate source
           |
           v
 Tokenization using petcat
@@ -550,10 +578,9 @@ Temporary BASIC source files are automatically
 deleted after tokenization, including when an
 error occurs.
 
-Temporary PRG files are currently retained.
-
-Automatic PRG file cleanup is planned for a
-future version.
+Temporary PRG files are removed after the managed execution process
+terminates, and during handled tokenization failure paths. They may
+remain after an abrupt Emacs or system shutdown.
 
 ### 9.4 Inspecting petcat Output
 
@@ -588,6 +615,19 @@ This command does not create a new PRG file
 and does not automatically open the temporary
 PRG files created during program execution.
 
+### 9.6 Source Validation
+
+Before tokenization, BASIC65 Mode checks PETSCII expressions inside
+strings and applies the following conservative preflight limits:
+
+- 2046 bytes per source line before expansion.
+- 250 bytes per line after PETSCII expansion.
+
+These are protective limits, not official BASIC65 line length limits
+or a guarantee that every input can be tokenized safely. The check
+is not a complete BASIC65 syntax validator. Invalid expressions or
+lines exceeding these limits prevent tokenization.
+
 ## 10. Retro Font Support
 
 BASIC65 Mode supports optional retro font switching.
@@ -596,8 +636,10 @@ The intended font is:
 
     C64 Pro Mono
 
-The font must be installed on the development
-computer.
+The font must be installed separately on the development
+computer. The PXLfont88665b files are not included in the current
+release tree pending clarification of redistribution rights with
+Retrofan and atomcode. They are not required by the retro font commands.
 
 To toggle between the retro font and the original
 buffer font:
@@ -774,19 +816,33 @@ available to Emacs.
 Retro font support is independent of BASIC65
 tokenization and program execution.
 
+### 14.8 Source Validation or Execution Errors
+
+If Emacs reports an invalid PETSCII expression, check the expression
+against [PETSCII Reference](PETSCII.md). If a line exceeds a preflight
+limit, shorten it or split it into valid BASIC lines where possible.
+
+An `Executable not found` message indicates that the configured tool
+could not be located by Emacs. Check the executable path in section 4.1.
+
+For non-zero execution exit codes, inspect the relevant process buffer
+and `*Messages*`. Tokenization diagnostics are available in
+`*petcat-output*`.
+
 ## 15. Known Limitations
 
-- Temporary PRG files are not automatically deleted.
-- Tokenization error handling for Xemu execution
-  requires further improvement.
-- petcat status reporting could be improved.
+- Source validation uses conservative preflight limits and does not
+  guarantee successful or safe tokenization of every possible input.
+- PETSCII repetition support is a subset of petcat syntax.
+- Temporary files may remain after an abrupt shutdown.
+- Redistribution rights for PXLfont88665b remain to be clarified.
 - Automatic line numbering on RETURN is disabled.
 - The minimum supported Emacs version requires
   further verification.
 
 ## 16. Version History
 
-### Version 0.3 – November 2026
+### Version 0.3 – December 2026
 
 - Added physical MEGA65 support using etherload.
 - Added configurable etherload executable path.
@@ -799,8 +855,15 @@ tokenization and program execution.
 - Removed redundant editing hooks.
 - Removed empty lines before tokenization.
 - Added automatic cleanup of temporary BASIC files.
-- Added tokenization error handling for hardware execution.
-- Added a BASIC65 sound example.
+- Improved tokenization error handling for both target systems.
+- Added automatic cleanup of temporary PRG files.
+- Added external executable availability checks and process error reporting.
+- Added PETSCII validation, repetition syntax and completion improvements.
+- Added conservative expanded line length validation.
+- Added generated PETSCII tables, reference documentation and compatibility tests.
+- Added a PETSCII demonstration program and additional BASIC65 examples.
+- Changed the project license to GPL-3.0-or-later and preserved VICE contributor credits.
+- Excluded PXLfont88665b files pending clarification of redistribution rights.
 - Updated README and user manual.
 
 ## 17. Resources
